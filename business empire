@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8" />
+<title>Business Empire Tycoon</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background-color: #e3f2fd;
+    margin: 0; padding: 0;
+    text-align: center;
+  }
+  h1 {
+    margin: 20px 0 10px;
+  }
+  #money, #stats {
+    font-size: 18px;
+    margin-bottom: 10px;
+  }
+  #map {
+    display: grid;
+    grid-template-columns: repeat(20, 60px);
+    grid-template-rows: repeat(10, 60px);
+    gap: 3px;
+    justify-content: center;
+    margin: 0 auto 20px;
+    width: max-content;
+  }
+  .tile {
+    width: 60px; height: 60px;
+    border-radius: 6px;
+    background-color: #a5d6a7;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 9px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    box-shadow: inset 0 0 3px #4caf50;
+  }
+  .tile.river {
+    background-color: #64b5f6;
+    box-shadow: none;
+    cursor: default;
+  }
+  .tile.city {
+    background-color: #efebe9;
+    box-shadow: inset 0 0 5px #8d6e63;
+  }
+  .tile.suburb {
+    background-color: #dcedc8;
+    box-shadow: inset 0 0 3px #689f38;
+  }
+  .tile.industry {
+    background-color: #ffe082;
+    box-shadow: inset 0 0 3px #fbc02d;
+  }
+  .tile.owned {
+    box-shadow: 0 0 10px 2px #ff9800;
+  }
+  .tile span {
+    position: relative;
+    z-index: 2;
+  }
+  .icon {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 14px;
+    opacity: 0.8;
+  }
+  #popup {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: white;
+    padding: 20px;
+    border: 1px solid #ccc;
+    display: none;
+    z-index: 1000;
+    width: 320px;
+    max-height: 80vh;
+    overflow-y: auto;
+    border-radius: 8px;
+  }
+  #popup label, #popup select {
+    font-size: 14px;
+  }
+  #popup button {
+    margin-top: 10px;
+    padding: 8px 14px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  #statsPanel {
+    max-width: 800px;
+    margin: 0 auto 20px;
+    background: #fff;
+    padding: 10px;
+    border-radius: 8px;
+    box-shadow: 0 0 8px #bbb;
+    text-align: left;
+  }
+  #statsPanel h2 {
+    margin-top: 0;
+  }
+  #ownedList {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 14px;
+  }
+  #ownedList div {
+    padding: 4px 0;
+    border-bottom: 1px solid #ddd;
+  }
+</style>
+</head>
+<body>
+  <h1>Business Empire Tycoon</h1>
+  <div id="money">Peníze: 1 000 000 Kč</div>
+  <div id="stats">Denní příjem: 0 Kč | Počet podniků: 0</div>
+  <div id="map"></div>
+
+  <div id="statsPanel">
+    <h2>Tvůj byznys přehled</h2>
+    <div id="ownedList">Nemáš zatím žádné podniky.</div>
+  </div>
+
+  <div id="popup">
+    <label for="businessSelect">Vyber podnik:</label><br />
+    <select id="businessSelect"></select><br />
+    <button onclick="buyBusiness()">Koupit</button>
+    <button onclick="sellBusiness()">Prodat</button>
+    <button onclick="closePopup()">Zavřít</button>
+  </div>
+
+<script>
+  let money = 1000000;
+
+  // 20 podniků podle reálných cen a zisků (Kč)
+  const businesses = [
+    { id:1, name:"Zmrzlinový stánek", price:100000, income:10000, icon:"🍦" },
+    { id:2, name:"Stánek s párky", price:150000, income:12000, icon:"🌭" },
+    { id:3, name:"Květinářství", price:300000, income:20000, icon:"🌸" },
+    { id:4, name:"Kavárna", price:1000000, income:50000, icon:"☕" },
+    { id:5, name:"Malý obchod", price:1500000, income:70000, icon:"🛍️" },
+    { id:6, name:"Restaurace", price:3000000, income:150000, icon:"🍽️" },
+    { id:7, name:"Čajovna", price:1200000, income:40000, icon:"🍵" },
+    { id:8, name:"Fast Food", price:2000000, income:100000, icon:"🍔" },
+    { id:9, name:"Bar", price:2500000, income:110000, icon:"🍸" },
+    { id:10, name:"Byt", price:2000000, income:80000, icon:"🏠" },
+    { id:11, name:"Rodinný dům", price:4000000, income:120000, icon:"🏡" },
+    { id:12, name:"Bytový dům", price:7000000, income:200000, icon:"🏢" },
+    { id:13, name:"Kancelářská budova", price:15000000, income:500000, icon:"🏬" },
+    { id:14, name:"Hotel", price:40000000, income:900000, icon:"🏨" },
+    { id:15, name:"Nákupní centrum", price:100000000, income:2500000, icon:"🏪" },
+    { id:16, name:"Technologická firma", price:250000000, income:4000000, icon:"💻" },
+    { id:17, name:"Letiště", price:1000000000, income:8000000, icon:"✈️" },
+    { id:18, name:"Nemocnice", price:2000000000, income:9000000, icon:"🏥" },
+    { id:19, name:"Stadion", price:5000000000, income:12000000, icon:"🏟️" },
+    { id:20, name:"Mrakodrap", price:20000000000, income:1000000, icon:"🏙️" }
+  ];
+
+  // Mapa 20x10 polí - různé oblasti: řeka, centrum, předměstí, průmysl
+  // 0 = pole města (centrum), 1 = předměstí, 2 = průmysl, 3 = řeka (nejde koupit)
+  const areaTypes = [];
+  for(let i=0; i<200; i++) areaTypes.push(1); // default předměstí
+
+  // vytvoříme řeku kolem polí 4,5,6,7 a 24,25,26,27 atd.
+  const riverColumns = [4,5,6,7];
+  for(let row=0; row<10; row++){
+    for(const col of riverColumns){
+      let idx = row*20 + col;
+      areaTypes[idx] = 3; // řeka
+    }
+  }
+
+  // centrum v oblasti kolem středních polí (7-12 v řadě 3-6)
+  for(let row=3; row<=6; row++){
+    for(let col=7; col<=12; col++){
+      let idx = row*20 + col;
+      if(areaTypes[idx] !== 3) areaTypes[idx] = 0;
+    }
+  }
+
+  // průmyslová oblast (řady 7-9, sloupce 0-6)
+  for(let row=7; row<=9; row++){
+    for(let col=0; col<=6; col++){
+      let idx = row*20 + col;
+      if(areaTypes[idx] !== 3) areaTypes[idx] = 2;
+    }
+  }
+
+  // podniky na jednotlivých typech oblastí mají různé ceny a zisky (modifikátory)
+  // centrum +50% ceny i zisku, průmysl +20% zisku -10% ceny, předměstí base ceny
+  // řeka nelze kupovat
+
+  // uložíme si stav jednotlivých políček
+  const tiles = Array(200).fill(null).map(_ => ({ owned: false, business: null }));
+
+  const mapEl = document.getElementById('map');
+  const moneyEl = document.getElementById('money');
+  const statsEl = document.getElementById('stats');
+  const popup = document.getElementById('popup');
+  const businessSelect = document.getElementById('businessSelect');
+  const ownedList = document.getElementById('ownedList');
+
+  let selectedTileIndex = null;
+
+  // funkce na vykreslení mapy
+  function renderMap(){
+    mapEl.innerHTML = '';
+    for(let i=0; i<200; i++){
+      const tile = tiles[i];
+      const area = areaTypes[i];
+      const div = document.createElement('div');
+      div.classList.add('tile');
+      if(area === 3) div.classList.add('river');
+      else if(area === 0) div.classList.add('city');
+      else if(area === 1) div.classList.add('suburb');
+      else if(area === 2) div.classList.add('industry');
+
+      if(tile.owned) div.classList.add('owned');
+
+      if(tile.owned){
+        div.innerHTML = `<span>${tile.business.icon}</span>`;
+        div.title = `${tile.business.name}\nCena: ${tile.business.price.toLocaleString()} Kč\nDenní zisk: ${tile.business.income.toLocaleString()} Kč`;
+      } else {
+        if(area === 3){
+          div.title = 'Řeka – nelze koupit';
+          div.style.cursor = 'default';
+          div.innerHTML = `<span>🌊</span>`;
+        } else {
+          div.innerHTML = `<span>+</span>`;
+          div.title = 'Klikni pro nákup podniku';
+          div.style.cursor = 'pointer';
+          div.onclick = () => openPopup(i);
+        }
+      }
+      mapEl.appendChild(div);
+    }
+  }
+
+  // otevření popupu s výběrem podniku
+  function openPopup(index){
+    selectedTileIndex = index;
+    businessSelect.innerHTML = '';
+    const area = areaTypes[index];
+
+    // vytvoření filtrů podle oblasti (město dražší, průmysl levnější)
+    businesses.forEach((b, i) => {
+      // zohlednit oblasti
+      // pro centrum +50% cena i zisk
+      // pro průmysl -10% cena, +20% zisk
+      // předměstí base ceny
+      let priceMod = 1;
+      let incomeMod = 1;
+      if(area === 0){
+        priceMod = 1.5;
+        incomeMod = 1.5;
+      } else if(area === 2){
+        priceMod = 0.9;
+        incomeMod = 1.2;
+      }
+      const adjustedPrice = Math.floor(b.price * priceMod);
+      const adjustedIncome = Math.floor(b.income * incomeMod);
+      const option = document.createElement('option');
+      option.value = i;
+      option.textContent = `${b.name} – ${adjustedPrice.toLocaleString()} Kč / ${adjustedIncome.toLocaleString()} Kč/den`;
+      businessSelect.appendChild(option);
+    });
+    popup.style.display = 'block';
+  }
+
+  // zavření popupu
+  function closePopup(){
+    popup.style.display = 'none';
+  }
+
+  // koupit podnik
+  function buyBusiness(){
+    if(selectedTileIndex === null) return;
+    const selectedIdx = parseInt(businessSelect.value);
+    const b = businesses[selectedIdx];
+    const area = areaTypes[selectedTileIndex];
+    let priceMod = 1;
+    let incomeMod = 1;
+    if(area === 0){
+      priceMod = 1.5;
+      incomeMod = 1.5;
+    } else if(area === 2){
+      priceMod = 0.9;
+      incomeMod = 1.2;
+    }
+    const price = Math.floor(b.price * priceMod);
+    const income = Math.floor(b.income * incomeMod);
+    if(money < price){
+      alert("Nedostatek peněz!");
+      return;
+    }
+    if(tiles[selectedTileIndex].owned){
+      alert("Pole je již obsazeno!");
+      return;
+    }
+    money -= price;
+    tiles[selectedTileIndex] = { owned: true, business: {...b, price, income} };
+    updateMoney();
+    updateStats();
+    renderMap
